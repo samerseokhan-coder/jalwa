@@ -3,6 +3,7 @@
 
   var lastPeriodByMode = {};
   var tickTimer = null;
+  var slideTickCount = 0;
 
   function showToast(message, type) {
     var container = document.getElementById('toast-container');
@@ -17,10 +18,10 @@
   }
 
   function parseRoute() {
-    var rawHash = global.location.hash || '#/register';
+    var rawHash = global.location.hash || '#/home';
     var cleaned = rawHash.charAt(0) === '#' ? rawHash.slice(1) : rawHash;
     var parts = cleaned.split('?');
-    var path = parts[0] || '/register';
+    var path = parts[0] || '/home';
     if (path.charAt(0) !== '/') path = '/' + path;
 
     var params = {};
@@ -46,6 +47,22 @@
     root.classList.remove('open');
     root.setAttribute('aria-hidden', 'true');
     root.innerHTML = '';
+  }
+
+  function openInfoModal(title, htmlBody) {
+    var C = global.PrismApp.Customer;
+    var root = document.getElementById('modal-root');
+    root.innerHTML =
+      '<div class="modal-box">' +
+        '<div class="card-title">' +
+          '<span>' + C.esc(title) + '</span>' +
+          '<button class="pill-btn" data-action="close-modal">✕</button>' +
+        '</div>' +
+        '<div class="text-sm" style="color:#cbd5e1;line-height:1.55;">' + htmlBody + '</div>' +
+        '<button class="btn btn-primary btn-block mt-12" data-action="close-modal">Got It</button>' +
+      '</div>';
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
   }
 
   function openBetModal(pickType, pickValue) {
@@ -192,7 +209,6 @@
     var routeInfo = parseRoute();
     var appEl = document.getElementById('app');
 
-    // Keep track of search input focus if currently in admin users view
     var activeId = document.activeElement && document.activeElement.id;
     var selStart = activeId === 'admin-user-search' ? document.activeElement.selectionStart : null;
 
@@ -235,9 +251,39 @@
       lastPeriodByMode[modeKey] = info.period;
     });
 
+    // Auto-rotate lobby banner every 5s when on home
+    slideTickCount += 1;
+    var routeInfo = parseRoute();
+    if (slideTickCount % 5 === 0 && (routeInfo.path === '/' || routeInfo.path === '/home')) {
+      C.setActiveSlide(C.getActiveSlide() + 1);
+      needsRerender = true;
+    }
+
     if (needsRerender) {
       renderApp();
       return;
+    }
+
+    // Update live lobby mini timers
+    ['30s', '1m', '3m'].forEach(function (m) {
+      var el = document.getElementById('lobby-t-' + m);
+      if (el) {
+        el.textContent = Engine.getModeInfo(m).remaining + 's left';
+      }
+    });
+
+    // Update live Admin Arena Monitor timer
+    var adminTimerEl = document.getElementById('admin-live-timer');
+    var adminPeriodEl = document.getElementById('admin-live-period');
+    if (adminTimerEl && adminPeriodEl) {
+      var adminMode = '30s';
+      if (routeInfo.path === '/admin/arena/1m') adminMode = '1m';
+      else if (routeInfo.path === '/admin/arena/3m') adminMode = '3m';
+      var aInfo = Engine.getModeInfo(adminMode);
+      var aMm = String(Math.floor(aInfo.remaining / 60)).padStart(2, '0');
+      var aSs = String(aInfo.remaining % 60).padStart(2, '0');
+      adminTimerEl.textContent = aMm + ':' + aSs;
+      adminPeriodEl.textContent = aInfo.period;
     }
 
     // Update live timer digits smoothly in-place on Customer Game view
@@ -267,6 +313,30 @@
       var navBtn = e.target.closest('[data-nav]');
       if (navBtn) {
         global.location.hash = navBtn.getAttribute('data-nav');
+        return;
+      }
+
+      var slideBtn = e.target.closest('[data-slide]');
+      if (slideBtn) {
+        global.PrismApp.Customer.setActiveSlide(Number(slideBtn.getAttribute('data-slide')));
+        renderApp();
+        return;
+      }
+
+      var catBtn = e.target.closest('[data-cat]');
+      if (catBtn) {
+        var catId = catBtn.getAttribute('data-cat');
+        var catMode = catBtn.getAttribute('data-cat-mode') || '30s';
+        global.PrismApp.Customer.setActiveCategory(catId);
+        global.PrismApp.Customer.setActiveMode(catMode);
+        global.location.hash = '#/game';
+        return;
+      }
+
+      var launchBtn = e.target.closest('[data-launch-mode]');
+      if (launchBtn) {
+        global.PrismApp.Customer.setActiveMode(launchBtn.getAttribute('data-launch-mode'));
+        global.location.hash = '#/game';
         return;
       }
 
@@ -335,6 +405,34 @@
 
       if (action === 'close-modal') {
         closeModal();
+      } else if (action === 'open-detail') {
+        openInfoModal(
+          'PrismPlay Demo — Rules & Fair RNG',
+          '<p>1. <strong>Virtual Coins Only:</strong> All balances and payouts are 100% simulated demo points with zero monetary value.</p>' +
+          '<p class="mt-8">2. <strong>Fair RNG:</strong> Round numbers (0–9) are generated using browser <code>crypto.getRandomValues</code>.</p>' +
+          '<p class="mt-8">3. <strong>Multipliers:</strong> Green/Red = 2x (1.5x on 0 or 5), Violet = 4.5x, Big/Small = 2x, Exact Number = 9x.</p>'
+        );
+      } else if (action === 'open-wheel') {
+        if (!state.session.customerId) {
+          showToast('Log in first to claim your Daily Spin bonus!', '');
+          global.location.hash = '#/login';
+          return;
+        }
+        var spinRes = Store.claimDailyCoins(state.session.customerId);
+        if (spinRes.ok) {
+          openInfoModal('Wheel of Bonus', '<p>Congrats! You won <strong>+' + spinRes.amount + ' Virtual Demo Coins</strong> for today!</p>');
+          renderApp();
+        } else {
+          openInfoModal('Wheel of Bonus', '<p>' + spinRes.error + ' Come back tomorrow or request a demo top-up in Wallet.</p>');
+        }
+      } else if (action === 'open-vip') {
+        openInfoModal(
+          'VIP Demo Privileges',
+          '<p>Track your simulated demo milestones:</p>' +
+          '<p class="mt-8">• <strong>Bronze:</strong> Sign up (+1,000 Virtual Coins)</p>' +
+          '<p class="mt-8">• <strong>Silver:</strong> Invite 2 demo friends (+250 Coins each)</p>' +
+          '<p class="mt-8">• <strong>Gold:</strong> Daily login check-in (+500 Coins/day)</p>'
+        );
       } else if (action === 'fill-demo-customer') {
         var p = document.getElementById('login-phone');
         var pw = document.getElementById('login-pass');
@@ -347,7 +445,7 @@
         if (ap) ap.value = 'admin123';
       } else if (action === 'customer-logout') {
         Store.logoutCustomer();
-        global.location.hash = '#/login';
+        global.location.hash = '#/home';
         renderApp();
       } else if (action === 'admin-logout') {
         Store.logoutAdmin();

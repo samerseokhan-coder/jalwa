@@ -4,6 +4,11 @@
   var userSearchQuery = '';
   var roundModeFilter = 'all';
 
+  function ringColorClass(num) {
+    if (num === 0 || num === 5) return 'violet';
+    return num % 2 === 0 ? 'red' : 'green';
+  }
+
   function renderAdminLogin(state) {
     var C = global.PrismApp.Customer;
     return (
@@ -12,10 +17,7 @@
         '<header class="topbar">' +
           '<div class="brand">' +
             '<div class="brand-badge">A</div>' +
-            '<div>' +
-              '<div>' + C.esc(state.settings.brandName) + '</div>' +
-              '<div class="text-sm muted">Admin Login</div>' +
-            '</div>' +
+            '<div class="brand-wordmark"><span class="mint">PrismAdmin</span><span class="sub">.Demo</span></div>' +
           '</div>' +
           '<button class="pill-btn" data-nav="#/home">Customer Panel</button>' +
         '</header>' +
@@ -59,8 +61,8 @@
       '</div>' +
 
       '<div class="admin-grid-2">' +
-        '<div class="card">' +
-          '<div class="card-title">Latest Customer Predictions</div>' +
+        '<div class="admin-card">' +
+          '<div class="admin-card-title">Latest Customer Predictions</div>' +
           (latestBets.length === 0
             ? '<p class="text-sm muted">No predictions recorded yet.</p>'
             : '<div class="table-wrap"><table><thead><tr><th>User</th><th>Round</th><th>Pick</th><th>Stake</th><th>Status</th></tr></thead><tbody>' +
@@ -71,8 +73,8 @@
               '</tbody></table></div>') +
         '</div>' +
 
-        '<div class="card">' +
-          '<div class="card-title">Latest Virtual Ledger Activity</div>' +
+        '<div class="admin-card">' +
+          '<div class="admin-card-title">Latest Virtual Ledger Activity</div>' +
           (latestTxs.length === 0
             ? '<p class="text-sm muted">No ledger activity yet.</p>'
             : '<div class="table-wrap"><table><thead><tr><th>Note</th><th>Amount</th><th>Time</th></tr></thead><tbody>' +
@@ -82,6 +84,127 @@
               }).join('') +
               '</tbody></table></div>') +
         '</div>' +
+      '</div>'
+    );
+  }
+
+  function estimateMultiplier(pickType, pickValue) {
+    if (pickType === 'number') return 9;
+    if (pickType === 'color' && pickValue === 'violet') return 4.5;
+    return 2;
+  }
+
+  function renderArenaMonitorTab(state, modeKey) {
+    var C = global.PrismApp.Customer;
+    var Store = global.PrismApp.Store;
+    var Engine = global.PrismApp.Engine;
+    var info = Engine.getModeInfo(modeKey);
+    var mm = String(Math.floor(info.remaining / 60)).padStart(2, '0');
+    var ss = String(info.remaining % 60).padStart(2, '0');
+
+    var liveBets = state.bets.filter(function (b) {
+      return b.mode === info.mode && b.period === info.period && b.status === 'pending';
+    });
+
+    var totalRoundStake = liveBets.reduce(function (sum, b) { return sum + (b.amount || 0); }, 0);
+
+    var numberTotals = {};
+    for (var i = 0; i <= 9; i++) numberTotals[String(i)] = 0;
+
+    var summaryMap = {};
+    liveBets.forEach(function (b) {
+      if (b.pickType === 'number') {
+        numberTotals[b.pickValue] = (numberTotals[b.pickValue] || 0) + b.amount;
+      }
+      var key = b.pickType + ':' + b.pickValue;
+      if (!summaryMap[key]) {
+        summaryMap[key] = {
+          label: (b.pickType === 'number' ? 'Num_' : '') + String(b.pickValue).toUpperCase(),
+          totalCoins: 0,
+          users: {},
+          estPayout: 0
+        };
+      }
+      summaryMap[key].totalCoins += b.amount;
+      summaryMap[key].users[b.userId] = true;
+      summaryMap[key].estPayout += Math.round(b.amount * estimateMultiplier(b.pickType, b.pickValue));
+    });
+
+    var summaryRows = Object.keys(summaryMap).map(function (k) { return summaryMap[k]; });
+
+    var ringsHtml = '';
+    for (var n = 0; n <= 9; n++) {
+      var stakeOnNum = numberTotals[String(n)] || 0;
+      ringsHtml +=
+        '<div class="admin-ring-item">' +
+          '<div class="admin-ring ' + ringColorClass(n) + '">' + n + '</div>' +
+          '<div class="admin-ring-meta">' + stakeOnNum.toLocaleString('en-IN') + ' Coins</div>' +
+        '</div>';
+    }
+
+    return (
+      '<div class="admin-stat-3">' +
+        '<div class="admin-stat-box">' +
+          '<div class="admin-stat-label">Time Remaining</div>' +
+          '<div class="admin-stat-val" id="admin-live-timer">' + mm + ':' + ss + '</div>' +
+        '</div>' +
+        '<div class="admin-stat-box">' +
+          '<div class="admin-stat-label">Total Virtual Stake</div>' +
+          '<div class="admin-stat-val">' + totalRoundStake.toLocaleString('en-IN') + ' Coins</div>' +
+        '</div>' +
+        '<div class="admin-stat-box">' +
+          '<div class="admin-stat-label">Period ID</div>' +
+          '<div class="admin-stat-val" id="admin-live-period">' + C.esc(info.period) + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="admin-card">' +
+        '<div class="admin-card-title">' +
+          '<span>Number Distribution (' + C.esc(info.label) + ')</span>' +
+          '<span class="badge badge-blue">Fair Random RNG Active (Unrigged)</span>' +
+        '</div>' +
+        '<p class="text-sm muted" style="text-align:center;">Round results are generated automatically at 00:00 using browser crypto RNG (read-only live monitor).</p>' +
+        '<div class="admin-rings-grid">' + ringsHtml + '</div>' +
+      '</div>' +
+
+      '<div class="admin-card">' +
+        '<div class="admin-card-title">Round Pick Summary</div>' +
+        (summaryRows.length === 0
+          ? '<p class="text-sm muted">No active picks in this round yet. Place a virtual pick in Customer Panel to see live stats here.</p>'
+          : '<div class="table-wrap"><table>' +
+              '<thead><tr><th>Result / Pick</th><th>Virtual Stake</th><th>No. of Users</th><th>Est. Payout</th></tr></thead>' +
+              '<tbody>' +
+                summaryRows.map(function (row) {
+                  return '<tr>' +
+                    '<td><strong>' + C.esc(row.label) + '</strong></td>' +
+                    '<td>' + row.totalCoins.toLocaleString('en-IN') + ' Coins</td>' +
+                    '<td>' + Object.keys(row.users).length + '</td>' +
+                    '<td>' + row.estPayout.toLocaleString('en-IN') + ' Coins</td>' +
+                  '</tr>';
+                }).join('') +
+              '</tbody>' +
+            '</table></div>') +
+      '</div>' +
+
+      '<div class="admin-card">' +
+        '<div class="admin-card-title">Live Virtual Picks <span class="text-sm muted">Showing ' + liveBets.length + ' entries</span></div>' +
+        (liveBets.length === 0
+          ? '<p class="text-sm muted">No live entries for period ' + C.esc(info.period) + '.</p>'
+          : '<div class="table-wrap"><table>' +
+              '<thead><tr><th>User ID</th><th>Value</th><th>Amount</th><th>Account</th><th>Balance</th></tr></thead>' +
+              '<tbody>' +
+                liveBets.map(function (b) {
+                  var u = Store.getUserById(state, b.userId);
+                  return '<tr>' +
+                    '<td><code>' + C.esc(b.userId.slice(-8)) + '</code></td>' +
+                    '<td><strong>' + C.esc(b.pickType === 'number' ? ('Num ' + b.pickValue) : b.pickValue.toUpperCase()) + '</strong></td>' +
+                    '<td>' + Number(b.amount).toLocaleString('en-IN') + '</td>' +
+                    '<td>' + C.esc(b.userPhone) + '</td>' +
+                    '<td>' + (u ? Number(u.balance).toLocaleString('en-IN') : '-') + '</td>' +
+                  '</tr>';
+                }).join('') +
+              '</tbody>' +
+            '</table></div>') +
       '</div>'
     );
   }
@@ -99,9 +222,9 @@
     });
 
     return (
-      '<div class="card">' +
+      '<div class="admin-card">' +
         '<div class="toolbar">' +
-          '<div class="card-title" style="margin-bottom:0;">Users & Virtual Balances (' + filtered.length + ')</div>' +
+          '<div class="admin-card-title" style="margin-bottom:0;">Manage Users & Virtual Balances (' + filtered.length + ')</div>' +
           '<input class="input search-input" id="admin-user-search" type="search" value="' + C.esc(userSearchQuery) + '" placeholder="Search name, phone, or invite code..." />' +
         '</div>' +
         '<div class="table-wrap"><table>' +
@@ -133,8 +256,8 @@
   function renderTopupsTab(state) {
     var C = global.PrismApp.Customer;
     return (
-      '<div class="card">' +
-        '<div class="card-title">Virtual Top-Up Requests (' + state.topupRequests.length + ')</div>' +
+      '<div class="admin-card">' +
+        '<div class="admin-card-title">Virtual Top-Up Requests (' + state.topupRequests.length + ')</div>' +
         (state.topupRequests.length === 0
           ? '<p class="text-sm muted">No top-up requests submitted yet.</p>'
           : '<div class="table-wrap"><table>' +
@@ -164,6 +287,35 @@
     );
   }
 
+  function renderLedgerTab(state) {
+    var C = global.PrismApp.Customer;
+    var Store = global.PrismApp.Store;
+    var rows = state.transactions.slice(0, 60);
+    return (
+      '<div class="admin-card">' +
+        '<div class="admin-card-title">Virtual Coin Ledger (' + rows.length + ')</div>' +
+        '<div class="table-wrap"><table>' +
+          '<thead><tr><th>User</th><th>Type</th><th>Amount</th><th>Balance After</th><th>Note</th><th>Time</th></tr></thead>' +
+          '<tbody>' +
+            rows.map(function (t) {
+              var u = Store.getUserById(state, t.userId);
+              var sign = t.amount >= 0 ? '+' : '';
+              var color = t.amount >= 0 ? '#16a34a' : '#dc2626';
+              return '<tr>' +
+                '<td>' + C.esc(u ? u.name : t.userId) + '</td>' +
+                '<td><span class="badge badge-blue">' + C.esc(t.type) + '</span></td>' +
+                '<td style="color:' + color + ';font-weight:700;">' + sign + C.esc(t.amount) + '</td>' +
+                '<td>' + Number(t.balanceAfter).toLocaleString('en-IN') + '</td>' +
+                '<td>' + C.esc(t.note) + '</td>' +
+                '<td>' + C.formatTime(t.createdAt) + '</td>' +
+              '</tr>';
+            }).join('') +
+          '</tbody>' +
+        '</table></div>' +
+      '</div>'
+    );
+  }
+
   function renderRoundsTab(state) {
     var C = global.PrismApp.Customer;
     var rounds = state.rounds.filter(function (r) {
@@ -174,9 +326,9 @@
 
     return (
       '<div class="admin-grid-2">' +
-        '<div class="card">' +
+        '<div class="admin-card">' +
           '<div class="toolbar">' +
-            '<div class="card-title" style="margin-bottom:0;">Settled Fair-RNG Rounds</div>' +
+            '<div class="admin-card-title" style="margin-bottom:0;">Settled Fair-RNG Rounds</div>' +
             '<div class="chip-grid" style="margin:0;">' +
               ['all', '30s', '1m', '3m'].map(function (m) {
                 return '<button class="chip ' + (roundModeFilter === m ? 'selected' : '') + '" data-round-filter="' + m + '">' + m.toUpperCase() + '</button>';
@@ -199,8 +351,8 @@
           '</table></div>' +
         '</div>' +
 
-        '<div class="card">' +
-          '<div class="card-title">Prediction Logs (All Users)</div>' +
+        '<div class="admin-card">' +
+          '<div class="admin-card-title">Prediction Logs (All Users)</div>' +
           '<div class="table-wrap"><table>' +
             '<thead><tr><th>Account</th><th>Round</th><th>Pick</th><th>Stake</th><th>Status</th><th>Payout</th></tr></thead>' +
             '<tbody>' +
@@ -237,8 +389,8 @@
 
     return (
       '<div class="admin-grid-2">' +
-        '<div class="card">' +
-          '<div class="card-title">Demo Platform Settings</div>' +
+        '<div class="admin-card">' +
+          '<div class="admin-card-title">Demo Platform Settings</div>' +
           '<form id="admin-settings-form">' +
             '<div class="form-group">' +
               '<label class="form-label">Brand Name</label>' +
@@ -263,8 +415,8 @@
           '</form>' +
         '</div>' +
 
-        '<div class="card">' +
-          '<div class="card-title">Referral Overview</div>' +
+        '<div class="admin-card">' +
+          '<div class="admin-card-title">Referral Overview</div>' +
           '<div class="table-wrap"><table>' +
             '<thead><tr><th>User</th><th>Invite Code</th><th>Invited Users</th></tr></thead>' +
             '<tbody>' +
@@ -285,53 +437,121 @@
 
     var C = global.PrismApp.Customer;
     var path = routeInfo.path;
-    var tab = 'overview';
-    if (path === '/admin/users') tab = 'users';
-    else if (path === '/admin/topups') tab = 'topups';
-    else if (path === '/admin/rounds') tab = 'rounds';
-    else if (path === '/admin/settings') tab = 'settings';
-
     var pendingCount = state.topupRequests.filter(function (r) { return r.status === 'pending'; }).length;
 
+    var activeKey = 'overview';
+    var pageTitle = 'Dashboard Overview';
     var content = '';
-    if (tab === 'users') content = renderUsersTab(state);
-    else if (tab === 'topups') content = renderTopupsTab(state);
-    else if (tab === 'rounds') content = renderRoundsTab(state);
-    else if (tab === 'settings') content = renderSettingsTab(state);
-    else content = renderOverviewTab(state);
 
-    var tabs = [
-      { id: 'overview', hash: '#/admin', label: 'Overview' },
-      { id: 'users', hash: '#/admin/users', label: 'Users & Coins' },
-      { id: 'topups', hash: '#/admin/topups', label: 'Top-Up Requests' + (pendingCount ? ' (' + pendingCount + ')' : '') },
-      { id: 'rounds', hash: '#/admin/rounds', label: 'Rounds & Logs' },
-      { id: 'settings', hash: '#/admin/settings', label: 'Referrals & Settings' }
+    if (path === '/admin/arena/30s') {
+      activeKey = 'arena-30s';
+      pageTitle = 'Arena Monitor — 30 Sec Fast';
+      content = renderArenaMonitorTab(state, '30s');
+    } else if (path === '/admin/arena/1m') {
+      activeKey = 'arena-1m';
+      pageTitle = 'Arena Monitor — 1 Min Classic';
+      content = renderArenaMonitorTab(state, '1m');
+    } else if (path === '/admin/arena/3m') {
+      activeKey = 'arena-3m';
+      pageTitle = 'Arena Monitor — 3 Min Pro';
+      content = renderArenaMonitorTab(state, '3m');
+    } else if (path === '/admin/users') {
+      activeKey = 'users';
+      pageTitle = 'Manage Users & Virtual Coins';
+      content = renderUsersTab(state);
+    } else if (path === '/admin/topups') {
+      activeKey = 'topups';
+      pageTitle = 'Virtual Top-Up Requests';
+      content = renderTopupsTab(state);
+    } else if (path === '/admin/ledger') {
+      activeKey = 'ledger';
+      pageTitle = 'Virtual Coin Ledger';
+      content = renderLedgerTab(state);
+    } else if (path === '/admin/rounds') {
+      activeKey = 'rounds';
+      pageTitle = 'Rounds & Prediction Logs';
+      content = renderRoundsTab(state);
+    } else if (path === '/admin/settings') {
+      activeKey = 'settings';
+      pageTitle = 'Referrals & Demo Settings';
+      content = renderSettingsTab(state);
+    } else {
+      content = renderOverviewTab(state);
+    }
+
+    var navGroups = [
+      {
+        title: 'Main',
+        items: [
+          { key: 'overview', hash: '#/admin', label: 'Dashboard' }
+        ]
+      },
+      {
+        title: 'Arena Monitor (Fair RNG)',
+        items: [
+          { key: 'arena-30s', hash: '#/admin/arena/30s', label: 'Arena 30 sec' },
+          { key: 'arena-1m', hash: '#/admin/arena/1m', label: 'Arena 1 min' },
+          { key: 'arena-3m', hash: '#/admin/arena/3m', label: 'Arena 3 min' }
+        ]
+      },
+      {
+        title: 'Virtual Finance',
+        items: [
+          { key: 'topups', hash: '#/admin/topups', label: 'Top-Up Requests', count: pendingCount },
+          { key: 'ledger', hash: '#/admin/ledger', label: 'Virtual Ledger' }
+        ]
+      },
+      {
+        title: 'Users & System',
+        items: [
+          { key: 'users', hash: '#/admin/users', label: 'Manage Users' },
+          { key: 'rounds', hash: '#/admin/rounds', label: 'Rounds & Logs' },
+          { key: 'settings', hash: '#/admin/settings', label: 'Referrals & Settings' }
+        ]
+      }
     ];
 
-    return (
-      '<div class="demo-ribbon">EDUCATIONAL DEMO ONLY • ADMIN PANEL (FAIR RNG • NO REAL MONEY)</div>' +
-      '<div class="admin-shell">' +
-        '<header class="admin-header">' +
-          '<div class="brand">' +
-            '<div class="brand-badge">A</div>' +
-            '<div>' +
-              '<div>' + C.esc(state.settings.brandName) + ' — Admin Panel</div>' +
-              '<div class="text-sm muted">Users, Virtual Coin Controls, Round Logs & Referrals</div>' +
-            '</div>' +
-          '</div>' +
-          '<div class="btn-row">' +
-            '<button class="btn btn-ghost btn-sm" data-nav="#/home">Open Customer Panel</button>' +
-            '<button class="btn btn-danger btn-sm" data-action="admin-logout">Admin Logout</button>' +
-          '</div>' +
-        '</header>' +
-
-        '<div class="admin-tabs">' +
-          tabs.map(function (t) {
-            return '<button class="admin-tab ' + (tab === t.id ? 'active' : '') + '" data-nav="' + t.hash + '">' + C.esc(t.label) + '</button>';
-          }).join('') +
+    var sidebarHtml =
+      '<aside class="admin-sidebar">' +
+        '<div class="admin-side-brand">' +
+          '<div class="admin-side-badge">P</div>' +
+          '<span>PRISM ADMIN</span>' +
         '</div>' +
+        navGroups.map(function (grp) {
+          return (
+            '<div>' +
+              '<div class="admin-nav-group-label">' + C.esc(grp.title) + '</div>' +
+              '<div class="admin-nav-list">' +
+                grp.items.map(function (it) {
+                  return (
+                    '<button class="admin-nav-item ' + (activeKey === it.key ? 'active' : '') + '" data-nav="' + it.hash + '">' +
+                      '<span>' + C.esc(it.label) + '</span>' +
+                      (it.count ? '<span class="admin-nav-count">' + it.count + '</span>' : '') +
+                    '</button>'
+                  );
+                }).join('') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('') +
+      '</aside>';
 
-        content +
+    return (
+      '<div class="admin-light-root">' +
+        '<div class="admin-demo-bar">EDUCATIONAL DEMO ADMIN PANEL • FAIR RNG ONLY • VIRTUAL DEMO COINS</div>' +
+        '<div class="admin-layout">' +
+          sidebarHtml +
+          '<div class="admin-content-wrap">' +
+            '<header class="admin-topbar">' +
+              '<div class="admin-topbar-title">' + C.esc(pageTitle) + '</div>' +
+              '<div class="btn-row">' +
+                '<button class="btn btn-ghost btn-sm" data-nav="#/home">Customer Panel</button>' +
+                '<button class="btn btn-danger btn-sm" data-action="admin-logout">Logout</button>' +
+              '</div>' +
+            '</header>' +
+            '<main class="admin-main">' + content + '</main>' +
+          '</div>' +
+        '</div>' +
       '</div>'
     );
   }
