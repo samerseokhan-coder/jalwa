@@ -18,7 +18,9 @@
   }
 
   function parseRoute() {
-    var rawHash = global.location.hash || '#/home';
+    var searchStr = (global.location.search || '').replace(/^\?/, '');
+    var defaultHash = searchStr.indexOf('invitationCode=') !== -1 ? '#/register' : '#/home';
+    var rawHash = global.location.hash || defaultHash;
     var cleaned = rawHash.charAt(0) === '#' ? rawHash.slice(1) : rawHash;
     var parts = cleaned.split('?');
     var path = parts[0] || '/home';
@@ -26,7 +28,6 @@
 
     var params = {};
     var queryStr = parts[1] || '';
-    var searchStr = (global.location.search || '').replace(/^\?/, '');
     [searchStr, queryStr].forEach(function (qs) {
       if (!qs) return;
       qs.split('&').forEach(function (pair) {
@@ -196,6 +197,81 @@
       }
       closeModal();
       showToast('Updated virtual balance for ' + user.name + '.', 'success');
+      renderApp();
+    });
+  }
+
+  function openAdminTestPickModal(modeKey) {
+    var Store = global.PrismApp.Store;
+    var Engine = global.PrismApp.Engine;
+    var C = global.PrismApp.Customer;
+    var state = Store.loadState();
+    if (!state.users.length) {
+      showToast('No demo users found.', 'error');
+      return;
+    }
+
+    var root = document.getElementById('modal-root');
+    root.innerHTML =
+      '<div class="modal-box" style="background:#fff;color:#0f172a;border-color:#cbd5e1;">' +
+        '<div class="card-title">' +
+          '<span>Place Demo Test Pick (' + C.esc(modeKey) + ')</span>' +
+          '<button class="pill-btn" data-action="close-modal">✕</button>' +
+        '</div>' +
+        '<form id="admin-test-pick-form">' +
+          '<div class="form-group">' +
+            '<label class="form-label" style="color:#475569;">Demo User</label>' +
+            '<select class="input" name="userId" style="background:#f8fafc;color:#0f172a;border-color:#cbd5e1;">' +
+              state.users.map(function (u) {
+                return '<option value="' + C.esc(u.id) + '">' + C.esc(u.name) + ' (' + Number(u.balance).toLocaleString('en-IN') + ' Coins)</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label" style="color:#475569;">Pick Type & Value</label>' +
+            '<select class="input" name="pick" style="background:#f8fafc;color:#0f172a;border-color:#cbd5e1;">' +
+              '<option value="color:green">Color: Green</option>' +
+              '<option value="color:red">Color: Red</option>' +
+              '<option value="color:violet">Color: Violet</option>' +
+              '<option value="size:big">Size: Big (5–9)</option>' +
+              '<option value="size:small">Size: Small (0–4)</option>' +
+              '<option value="number:0">Number: 0</option>' +
+              '<option value="number:1">Number: 1</option>' +
+              '<option value="number:2">Number: 2</option>' +
+              '<option value="number:3">Number: 3</option>' +
+              '<option value="number:4">Number: 4</option>' +
+              '<option value="number:5">Number: 5</option>' +
+              '<option value="number:6">Number: 6</option>' +
+              '<option value="number:7">Number: 7</option>' +
+              '<option value="number:8">Number: 8</option>' +
+              '<option value="number:9">Number: 9</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label" style="color:#475569;">Virtual Coins</label>' +
+            '<input class="input" name="amount" type="number" min="10" value="100" style="background:#f8fafc;color:#0f172a;border-color:#cbd5e1;" required />' +
+          '</div>' +
+          '<div class="btn-row">' +
+            '<button class="btn btn-ghost" type="button" style="flex:1;background:#f1f5f9;color:#1e293b;" data-action="close-modal">Cancel</button>' +
+            '<button class="btn btn-primary" type="submit" style="flex:2;background:#6366f1;color:#fff;">Place Demo Pick</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>';
+
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
+
+    document.getElementById('admin-test-pick-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(e.target);
+      var parts = String(fd.get('pick')).split(':');
+      var res = Engine.placePrediction(fd.get('userId'), modeKey, parts[0], parts[1], Number(fd.get('amount')));
+      if (!res.ok) {
+        showToast(res.error, 'error');
+        return;
+      }
+      closeModal();
+      showToast('Demo test pick placed in ' + modeKey + ' round!', 'success');
       renderApp();
     });
   }
@@ -373,6 +449,21 @@
         return;
       }
 
+      var testPickBtn = e.target.closest('[data-admin-test-pick]');
+      if (testPickBtn) {
+        openAdminTestPickModal(testPickBtn.getAttribute('data-admin-test-pick'));
+        return;
+      }
+
+      var eyeBtn = e.target.closest('[data-toggle-pass]');
+      if (eyeBtn) {
+        var targetInput = document.getElementById(eyeBtn.getAttribute('data-toggle-pass'));
+        if (targetInput) {
+          targetInput.type = targetInput.type === 'password' ? 'text' : 'password';
+        }
+        return;
+      }
+
       var toggleBtn = e.target.closest('[data-admin-toggle]');
       if (toggleBtn) {
         var tRes = global.PrismApp.Store.adminToggleUserStatus(toggleBtn.getAttribute('data-admin-toggle'));
@@ -484,6 +575,10 @@
       if (form.id === 'customer-register-form') {
         e.preventDefault();
         var fd = new FormData(form);
+        if (fd.get('password') !== fd.get('confirmPassword')) {
+          showToast('Password and Confirm password do not match.', 'error');
+          return;
+        }
         var res = Store.registerCustomer({
           name: fd.get('name'),
           phone: fd.get('phone'),

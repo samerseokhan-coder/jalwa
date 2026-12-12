@@ -218,8 +218,37 @@
       '</div>' +
 
       '<div class="section-head">' +
-        '<div class="section-title"><span class="section-bar"></span><span>Live Color & Number Arena</span></div>' +
+        '<div class="section-title"><span class="section-bar"></span><span>Platform recommendation</span></div>' +
         '<button class="text-sm" style="color:var(--mint);font-weight:700;" data-nav="#/game">Play All →</button>' +
+      '</div>' +
+
+      '<div class="rec-grid">' +
+        '<button class="rec-card" data-launch-mode="30s">' +
+          '<div class="rec-art amber">' +
+            '<svg width="46" height="46" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="16" fill="#fde047"/><circle cx="19" cy="21" r="2.2" fill="#1e293b"/><circle cx="29" cy="21" r="2.2" fill="#1e293b"/><polygon points="24,24 20,29 28,29" fill="#f97316"/><path d="M18 10l6-5 6 5" fill="#ef4444"/></svg>' +
+            '<div class="rec-title">CHICKEN<br/>DASH</div>' +
+          '</div>' +
+          '<div class="rec-rtp"><span>Demo RTP</span><span>96.42%</span></div>' +
+        '</button>' +
+        '<button class="rec-card" data-launch-mode="1m">' +
+          '<div class="rec-art crimson">' +
+            '<svg width="46" height="46" viewBox="0 0 48 48" fill="none"><path d="M8 28l18-8 14-7-7 14-8 6-6-4-11-1z" fill="#ef4444"/><path d="M22 26l6 4" stroke="#fca5a5" stroke-width="2.5" stroke-linecap="round"/></svg>' +
+            '<div class="rec-title">SKY<br/>AVIATOR</div>' +
+          '</div>' +
+          '<div class="rec-rtp"><span>Demo RTP</span><span>97.57%</span></div>' +
+        '</button>' +
+        '<button class="rec-card" data-launch-mode="3m">' +
+          '<div class="rec-art emerald">' +
+            '<svg width="46" height="46" viewBox="0 0 48 48" fill="none"><rect x="14" y="12" width="20" height="26" rx="5" fill="#84cc16"/><circle cx="20" cy="22" r="2.5" fill="#052e16"/><circle cx="28" cy="22" r="2.5" fill="#052e16"/><path d="M19 29h10" stroke="#052e16" stroke-width="2.5" stroke-linecap="round"/></svg>' +
+            '<div class="rec-title">TOWER<br/>QUEST</div>' +
+          '</div>' +
+          '<div class="rec-rtp"><span>Demo RTP</span><span>96.15%</span></div>' +
+        '</button>' +
+      '</div>' +
+
+      '<div class="section-head">' +
+        '<div class="section-title"><span class="section-bar"></span><span>Live Color & Number Arena</span></div>' +
+        '<span class="text-sm muted">Fair RNG</span>' +
       '</div>' +
 
       '<div class="arena-cards">' +
@@ -250,7 +279,7 @@
           '</div>' +
         '</div>' +
         '<button class="btn-fill-mint" data-nav="' + (user ? '#/game' : '#/register?invitationCode=138688624934') + '">' +
-          (user ? 'Enter Game' : 'Start Demo') +
+          (user ? 'Enter Game' : 'Register') +
         '</button>' +
       '</div>'
     );
@@ -261,53 +290,85 @@
     var inviteCode = routeInfo.params.invitationCode || '';
     var inviter = inviteCode ? global.PrismApp.Store.getUserByInviteCode(state, inviteCode) : null;
 
-    return (
-      '<div class="card">' +
-        '<div class="auth-tabs">' +
-          '<button class="auth-tab ' + (!isRegister ? 'active' : '') + '" data-nav="#/login">Log in</button>' +
-          '<button class="auth-tab ' + (isRegister ? 'active' : '') + '" data-nav="#/register">Register</button>' +
-        '</div>' +
-        (isRegister
-          ? '<form id="customer-register-form">' +
-              '<div class="form-group">' +
-                '<label class="form-label">Display Name</label>' +
-                '<input class="input" name="name" type="text" placeholder="e.g. Rahul Demo" required />' +
-              '</div>' +
-              '<div class="form-group">' +
-                '<label class="form-label">Mobile / Account ID (6–15 digits)</label>' +
-                '<input class="input" name="phone" type="tel" placeholder="e.g. 9876501234" required />' +
-              '</div>' +
-              '<div class="form-group">' +
-                '<label class="form-label">Password (min 4 chars)</label>' +
-                '<input class="input" name="password" type="password" placeholder="Enter password" required />' +
-              '</div>' +
-              '<div class="form-group">' +
-                '<label class="form-label">Invitation / Referral Code (Optional)</label>' +
-                '<input class="input" name="invitationCode" type="text" value="' + esc(inviteCode) + '" placeholder="e.g. 138688624934" />' +
-                (inviter
-                  ? '<span class="badge badge-green mt-8">Valid Referral: Invited by ' + esc(inviter.name) + '</span>'
-                  : (inviteCode ? '<span class="badge badge-blue mt-8">Code captured: ' + esc(inviteCode) + '</span>' : '')) +
-              '</div>' +
-              '<button class="btn btn-primary btn-block" type="submit">Create Demo Account (+' + esc(state.settings.welcomeBonus) + ' Coins)</button>' +
-            '</form>'
-          : '<form id="customer-login-form">' +
-              '<div class="form-group">' +
-                '<label class="form-label">Mobile / Account ID</label>' +
-                '<input class="input" id="login-phone" name="phone" type="tel" placeholder="9876543210" required />' +
-              '</div>' +
-              '<div class="form-group">' +
-                '<label class="form-label">Password</label>' +
-                '<input class="input" id="login-pass" name="password" type="password" placeholder="demo123" required />' +
-              '</div>' +
-              '<button class="btn btn-primary btn-block" type="submit">Log in to Customer Panel</button>' +
-              '<button class="btn btn-ghost btn-block mt-8" type="button" data-action="fill-demo-customer">Quick Fill Demo Customer (9876543210)</button>' +
-            '</form>') +
+    var headHtml =
+      '<div class="auth-topbar-head">' +
+        '<button class="pill-btn" data-nav="#/home">← Back</button>' +
+        '<div class="brand-wordmark"><span class="mint">PrismPlay</span><span class="sub">.Demo</span></div>' +
+        '<span class="pill-btn mint-pill">EN</span>' +
       '</div>' +
+      '<div class="auth-hero-banner">' +
+        '<h1>' + (isRegister ? 'Register' : 'Log in') + '</h1>' +
+        '<p>' + (isRegister ? 'Please register by demo phone/account ID (Virtual Coins only)' : 'Please log in with your demo phone/account ID') + '</p>' +
+      '</div>';
+
+    var formHtml = isRegister
+      ? '<form id="customer-register-form">' +
+          '<div class="auth-subtab">Register your phone</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Display Name</label>' +
+            '<input class="input" name="name" type="text" placeholder="e.g. Sameer Demo" required />' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Phone number</label>' +
+            '<div class="phone-row">' +
+              '<div class="prefix-box">+91</div>' +
+              '<input class="input" name="phone" type="tel" placeholder="Please enter the phone number" required />' +
+            '</div>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Set password</label>' +
+            '<div class="input-icon-wrap">' +
+              '<input class="input" id="reg-pass" name="password" type="password" placeholder="Set password (min 4 chars)" required />' +
+              '<button class="eye-btn" type="button" data-toggle-pass="reg-pass">👁</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Confirm password</label>' +
+            '<div class="input-icon-wrap">' +
+              '<input class="input" id="reg-confirm-pass" name="confirmPassword" type="password" placeholder="Confirm password" required />' +
+              '<button class="eye-btn" type="button" data-toggle-pass="reg-confirm-pass">👁</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Invite code</label>' +
+            '<input class="input" name="invitationCode" type="text" value="' + esc(inviteCode || '138688624934') + '" placeholder="Invite code (optional)" />' +
+            (inviter
+              ? '<span class="badge badge-green mt-8">Valid Referral: Invited by ' + esc(inviter.name) + '</span>'
+              : '') +
+          '</div>' +
+          '<label class="agree-row">' +
+            '<input type="checkbox" name="agree" checked required />' +
+            '<span>I have read and agree <strong style="color:#f87171;">【Demo Privacy & Virtual Terms】</strong></span>' +
+          '</label>' +
+          '<button class="btn-fill-mint btn-block" style="padding:12px;border-radius:999px;font-size:15px;" type="submit">Register (+' + esc(state.settings.welcomeBonus) + ' Coins)</button>' +
+          '<button class="btn-outline-mint btn-block mt-12" style="padding:11px;border-radius:999px;font-size:14px;" type="button" data-nav="#/login">I have an account <strong>Log in</strong></button>' +
+        '</form>'
+      : '<form id="customer-login-form">' +
+          '<div class="auth-subtab">Log in with phone</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Phone number</label>' +
+            '<div class="phone-row">' +
+              '<div class="prefix-box">+91</div>' +
+              '<input class="input" id="login-phone" name="phone" type="tel" placeholder="9876543210" required />' +
+            '</div>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Password</label>' +
+            '<div class="input-icon-wrap">' +
+              '<input class="input" id="login-pass" name="password" type="password" placeholder="demo123" required />' +
+              '<button class="eye-btn" type="button" data-toggle-pass="login-pass">👁</button>' +
+            '</div>' +
+          '</div>' +
+          '<button class="btn-fill-mint btn-block" style="padding:12px;border-radius:999px;font-size:15px;" type="submit">Log in</button>' +
+          '<button class="btn btn-ghost btn-block mt-8" style="border-radius:999px;" type="button" data-action="fill-demo-customer">Quick Fill Demo Customer (9876543210)</button>' +
+          '<button class="btn-outline-mint btn-block mt-12" style="padding:11px;border-radius:999px;font-size:14px;" type="button" data-nav="#/register?invitationCode=138688624934">New here? <strong>Register</strong></button>' +
+        '</form>';
+
+    return headHtml + '<div class="card" style="margin-top:12px;">' + formHtml + '</div>' +
       '<div class="card">' +
-        '<div class="card-title">Demo Info & Admin Access</div>' +
-        '<p class="text-sm muted">Register with invitation code <code>138688624934</code> or open the <a href="#/admin">Admin Panel</a> (<code>admin</code> / <code>admin123</code>).</p>' +
-      '</div>'
-    );
+        '<div class="card-title">Admin Panel Access</div>' +
+        '<p class="text-sm muted">Manage users, top-up requests & live Fair-RNG monitor in <a href="#/admin">Admin Panel</a> (<code>admin</code> / <code>admin123</code>).</p>' +
+      '</div>';
   }
 
   function renderGameView(state, user) {
@@ -629,15 +690,21 @@
     }
 
     var path = routeInfo.path;
-    var mainHtml = '';
+    var isAuthRoute = path === '/login' || path === '/register';
+    var isProtectedRoute = path === '/game' || path === '/wallet' || path === '/activity' || path === '/history' || path === '/promotion' || path === '/account' || path === '/profile';
 
-    if (path === '/login' || path === '/register') {
-      mainHtml = user ? renderLobbyView(state, user) : renderAuthView(state, routeInfo);
-    } else if (path === '/' || path === '/home') {
-      mainHtml = renderLobbyView(state, user);
-    } else if (!user) {
-      mainHtml = renderAuthView(state, { path: '/login', params: routeInfo.params });
-    } else if (path === '/game') {
+    if (isAuthRoute || (isProtectedRoute && !user)) {
+      var authRoute = isAuthRoute ? routeInfo : { path: '/login', params: routeInfo.params };
+      return (
+        '<div class="customer-shell" style="padding-bottom:24px;">' +
+          '<div class="demo-ribbon">VIRTUAL DEMO COINS ONLY • EDUCATIONAL UI • NO REAL MONEY</div>' +
+          renderAuthView(state, authRoute) +
+        '</div>'
+      );
+    }
+
+    var mainHtml = '';
+    if (path === '/game') {
       mainHtml = renderGameView(state, user);
     } else if (path === '/wallet') {
       mainHtml = renderWalletView(state, user);

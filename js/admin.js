@@ -187,7 +187,10 @@
       '</div>' +
 
       '<div class="admin-card">' +
-        '<div class="admin-card-title">Live Virtual Picks <span class="text-sm muted">Showing ' + liveBets.length + ' entries</span></div>' +
+        '<div class="admin-card-title">' +
+          '<span>Live Virtual Picks <span class="text-sm muted">(Showing ' + liveBets.length + ' entries)</span></span>' +
+          '<button class="btn btn-primary btn-sm" data-admin-test-pick="' + C.esc(info.mode) + '">+ Place Demo Test Pick</button>' +
+        '</div>' +
         (liveBets.length === 0
           ? '<p class="text-sm muted">No live entries for period ' + C.esc(info.period) + '.</p>'
           : '<div class="table-wrap"><table>' +
